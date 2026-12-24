@@ -1880,6 +1880,28 @@ def _impl(ctx):
         enabled = True,
     )
 
+    # Emits a TU snapshot so a later build can query whether BMI changes affect this TU.
+    # Requires a clang with -ftu-snapshot-output / -query-module-rebuild-info support.
+    cpp_modules_rebuild_query_feature = feature(
+        name = "cpp_modules_rebuild_query",
+        flag_sets = [
+            flag_set(
+                actions = [
+                    ACTION_NAMES.cpp_compile,
+                    ACTION_NAMES.cpp20_module_compile,
+                    ACTION_NAMES.cpp20_module_codegen,
+                ],
+                flag_groups = [
+                    flag_group(
+                        flags = ["-ftu-snapshot-output=%{tu_snapshot_file}"],
+                        expand_if_available = "tu_snapshot_file",
+                    ),
+                ],
+            ),
+        ],
+        enabled = False,
+    )
+
     no_dotd_file_feature = feature(name = "no_dotd_file")
 
     skip_virtual_includes_feature = feature(name = "skip_virtual_includes")
@@ -1898,6 +1920,7 @@ def _impl(ctx):
             cpp_modules_feature,
             cpp_module_modmap_file_feature,
             cpp20_module_compile_flags_feature,
+            cpp_modules_rebuild_query_feature,
             dependency_file_feature,
             serialized_diagnostics_file_feature,
             random_seed_feature,
@@ -1978,6 +2001,7 @@ def _impl(ctx):
             cpp_modules_feature,
             cpp_module_modmap_file_feature,
             cpp20_module_compile_flags_feature,
+            cpp_modules_rebuild_query_feature,
             macos_minimum_os_feature,
             macos_reproducible_feature,
             macos_default_link_flags_feature,

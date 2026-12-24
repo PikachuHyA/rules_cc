@@ -40,6 +40,8 @@ CcCompilationOutputsInfo = provider(
         "pic_cpp_module_files": "(list[File]) All .pic.pcm files built by the target's C++20 Modules interface.",
         "cpp_modules_info_file": "(File) .CXXModules.json file created by the target.",
         "pic_cpp_modules_info_file": "(File) .CXXModules.json file created by the target.",
+        "_snapshot_files": "(list[File]) All .snapshot.json rebuild query files built by the target.",
+        "_pic_snapshot_files": "(list[File]) All PIC .snapshot.json rebuild query files built by the target.",
     },
 )
 
@@ -58,7 +60,9 @@ def create_compilation_outputs_internal(
         cpp_module_files = [],
         pic_cpp_module_files = [],
         cpp_modules_info_file = None,
-        pic_cpp_modules_info_file = None):
+        pic_cpp_modules_info_file = None,
+        snapshot_files = [],
+        pic_snapshot_files = []):
     """Creates a CcCompilationOutputsInfo provider.
 
     Args:
@@ -76,6 +80,8 @@ def create_compilation_outputs_internal(
         pic_cpp_module_files: A list of PIC C++ module files.
         cpp_modules_info_file: A C++ modules info file.
         pic_cpp_modules_info_file: A PIC C++ modules info file.
+        snapshot_files: A list of C++20 module rebuild query snapshot files.
+        pic_snapshot_files: A list of PIC C++20 module rebuild query snapshot files.
 
     Returns:
         A CcCompilationOutputsInfo provider.
@@ -97,6 +103,8 @@ def create_compilation_outputs_internal(
         pic_cpp_module_files = _cc_internal.freeze(pic_cpp_module_files),
         cpp_modules_info_file = cpp_modules_info_file,
         pic_cpp_modules_info_file = pic_cpp_modules_info_file,
+        _snapshot_files = _cc_internal.freeze(snapshot_files),
+        _pic_snapshot_files = _cc_internal.freeze(pic_snapshot_files),
     )
 
 EMPTY_COMPILATION_OUTPUTS = create_compilation_outputs_internal()
@@ -198,6 +206,8 @@ def merge_compilation_outputs(*, compilation_outputs):
     transitive_temps = []
     header_tokens = []
     module_files = []
+    snapshot_files = []
+    pic_snapshot_files = []
 
     for co in compilation_outputs:
         objects.extend(co.objects)
@@ -209,6 +219,8 @@ def merge_compilation_outputs(*, compilation_outputs):
         transitive_temps.append(co.temps())
         header_tokens.extend(co._header_tokens)
         module_files.extend(co._module_files)
+        snapshot_files.extend(getattr(co, "_snapshot_files", []))
+        pic_snapshot_files.extend(getattr(co, "_pic_snapshot_files", []))
         if co._lto_compilation_context:
             lto_compilation_contexts.append(co._lto_compilation_context)
 
@@ -223,4 +235,6 @@ def merge_compilation_outputs(*, compilation_outputs):
         temps = wrap_with_check_private_api(depset(transitive = transitive_temps)),
         _header_tokens = header_tokens,
         _module_files = module_files,
+        _snapshot_files = snapshot_files,
+        _pic_snapshot_files = pic_snapshot_files,
     )

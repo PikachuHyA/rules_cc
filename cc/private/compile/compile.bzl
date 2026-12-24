@@ -353,6 +353,8 @@ def compile(
         "pic_cpp_module_files": [],
         "cpp_modules_info_file": None,
         "pic_cpp_modules_info_file": None,
+        "snapshot_files": [],
+        "pic_snapshot_files": [],
     }
 
     _create_cc_compile_actions(
@@ -669,6 +671,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
         enable_dotd_files,
         output_name_map,
         progress_message_prefix):
+    rebuild_query_enabled = feature_configuration.is_enabled("cpp_modules_rebuild_query")
     direct_module_files = []
     source_to_module_file_map = {}
     source_to_ddi_file_map = {}
@@ -854,6 +857,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
             module_files = all_other_module_files,
             modmap_file = modmap_file,
             modmap_input_file = modmap_input_file,
+            enable_tu_snapshot = rebuild_query_enabled,
             progress_message_prefix = progress_message_prefix,
         )
 
@@ -997,6 +1001,7 @@ def _create_cc_compile_actions_with_cpp20_module_helper(
             module_files = all_module_files,
             modmap_file = modmap_file,
             modmap_input_file = modmap_input_file,
+            enable_tu_snapshot = rebuild_query_enabled and modmap_file != None,
             progress_message_prefix = progress_message_prefix,
         )
 
@@ -1543,6 +1548,7 @@ def _create_compile_source_action(
         module_files = depset(),
         modmap_file = None,
         modmap_input_file = None,
+        enable_tu_snapshot = False,
         progress_message_prefix = None):
     output_pic_nopic_name = output_name
     if use_pic:
@@ -1615,6 +1621,18 @@ def _create_compile_source_action(
             object_file = object_file,
         )
 
+    snapshot_file = None
+    if enable_tu_snapshot:
+        snapshot_file_name = paths.replace_extension(
+            paths.basename(object_file.path),
+            ".snapshot.json",
+        )
+        snapshot_file = _cc_internal.declare_other_output_file(
+            ctx = action_construction_context,
+            output_name = snapshot_file_name,
+            object_file = object_file,
+        )
+
     complete_copts = get_copts(
         language = language,
         cpp_configuration = cpp_configuration,
@@ -1642,6 +1660,7 @@ def _create_compile_source_action(
         cpp_module_map = cpp_module_map,
         feature_configuration = feature_configuration,
         direct_module_maps = cc_compilation_context._direct_module_maps,
+        tu_snapshot_file = snapshot_file,
         fdo_build_variables = fdo_build_variables,
         additional_build_variables = additional_build_variables,
     )
@@ -1683,11 +1702,13 @@ def _create_compile_source_action(
     # Provide these args conditionally as they require a recent version of Bazel.
     if modmap_file:
         module_args = {
-            "additional_outputs": additional_outputs,
+            "additional_outputs": additional_outputs + ([snapshot_file] if snapshot_file else []),
             "module_files": module_files,
             "modmap_file": modmap_file,
             "modmap_input_file": modmap_input_file,
         }
+        if snapshot_file:
+            module_args["snapshot_file"] = snapshot_file
     else:
         module_args = {}
 
@@ -1736,6 +1757,11 @@ def _create_compile_source_action(
             outputs["pic_gcno_files"].append(gcno_file)
         else:
             outputs["gcno_files"].append(gcno_file)
+    if snapshot_file:
+        if use_pic:
+            outputs["pic_snapshot_files"].append(snapshot_file)
+        else:
+            outputs["snapshot_files"].append(snapshot_file)
     return object_file
 
 def _create_temps_action(

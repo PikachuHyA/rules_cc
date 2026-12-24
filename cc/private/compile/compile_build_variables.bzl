@@ -51,6 +51,8 @@ _VARS = struct(
     DEPENDENT_MODULE_MAP_FILES = "dependent_module_map_files",
     # Variable for the collection of module files.
     MODULE_FILES = "module_files",
+    # Variable for the C++20 module rebuild query snapshot file path.
+    TU_SNAPSHOT_FILE = "tu_snapshot_file",
     # Variable for the collection of macros defined for preprocessor. */
     PREPROCESSOR_DEFINES = "preprocessor_defines",
     # Variable for the gcov coverage file path.
@@ -287,6 +289,7 @@ def get_specific_compile_build_variables(
         code_coverage_enabled = False,
         cpp_module_map = None,
         direct_module_maps = depset(),
+        tu_snapshot_file = None,
         user_compile_flags = [],
         additional_build_variables = {},
         fdo_build_variables = {}):
@@ -309,6 +312,7 @@ def get_specific_compile_build_variables(
         code_coverage_enabled: (bool)
         cpp_module_map: (File)
         direct_module_maps: (depset[File])
+        tu_snapshot_file: (File)
         user_compile_flags: (list[str])
         additional_build_variables: (dict{str,str})
         fdo_build_variables: (dict{str,str})
@@ -358,6 +362,8 @@ def get_specific_compile_build_variables(
         result[_VARS.THINLTO_OUTPUT_OBJECT_FILE] = thinlto_output_object_file
     if use_pic:
         result[_VARS.PIC] = ""
+    if tu_snapshot_file:
+        result[_VARS.TU_SNAPSHOT_FILE] = tu_snapshot_file
     result = result | additional_build_variables
     result = result | fdo_build_variables
     return _cc_internal.cc_toolchain_variables(vars = result)
